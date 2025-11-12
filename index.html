@@ -1,0 +1,715 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Info Manager — Tap to Copy</title>
+
+  <!-- Inline favicon (white theme, simple glyph) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23000000' stroke-width='3'/%3E%3Crect x='24' y='16' width='30' height='40' rx='6' fill='%23ffffff' stroke='%23000000' stroke-width='3'/%3E%3C/svg%3E" />
+
+  <style>
+    /* Theme */
+    :root {
+      --bg: #ffffff;
+      --text: #0f172a;          /* slate-900 */
+      --muted: #334155;         /* slate-700 */
+      --subtle: #64748b;        /* slate-500 */
+      --border: #e2e8f0;        /* slate-200 */
+      --shadow: rgba(15, 23, 42, 0.08);
+      --primary: #2563eb;       /* blue-600 */
+      --primary-contrast: #ffffff;
+      --danger: #dc2626;        /* red-600 */
+      --success: #16a34a;       /* green-600 */
+      --focus: #93c5fd;         /* blue-300 */
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      margin: 0;
+      height: 100%;
+    }
+
+    /* Layout */
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title {
+      font-weight: 700;
+      font-size: 1.25rem;
+      letter-spacing: 0.2px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: box-shadow 120ms ease, transform 80ms ease, border-color 120ms ease, background-color 120ms ease;
+      min-height: 44px;
+    }
+    .btn:hover { box-shadow: 0 4px 12px var(--shadow); }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+    .btn.primary {
+      background: var(--primary);
+      color: var(--primary-contrast);
+      border-color: var(--primary);
+    }
+    .btn.danger {
+      background: var(--danger);
+      color: var(--primary-contrast);
+      border-color: var(--danger);
+    }
+    .btn.icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn input[type="file"] {
+      display: none;
+    }
+
+    /* Search + sort row */
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      margin: 12px 0 20px;
+    }
+    .input {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 1rem;
+      min-height: 44px;
+      width: 100%;
+      transition: border-color 120ms ease, box-shadow 120ms ease;
+    }
+    .input:focus-visible {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+    }
+    .select {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 1rem;
+      min-height: 44px;
+      background: #f8fafc;
+    }
+
+    /* Empty state */
+    .empty {
+      border: 1px dashed var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      color: var(--subtle);
+      background: #f9fafb;
+    }
+
+    /* Record list */
+    .list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      background: #fff;
+      box-shadow: 0 2px 8px var(--shadow);
+    }
+
+    .cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background-color 120ms ease, box-shadow 120ms ease;
+      min-height: 44px;
+    }
+    .cell:hover { background: #f8fafc; }
+    .cell:active { background: #eef2ff; }
+    .cell:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .label {
+      font-weight: 600;
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .value {
+      font-weight: 500;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      min-height: 40px;
+      transition: box-shadow 120ms ease, transform 80ms ease, background-color 120ms ease;
+    }
+    .icon-btn:hover { box-shadow: 0 3px 10px var(--shadow); }
+    .icon-btn:active { transform: translateY(1px); }
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Toasts */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #f9fafb;
+      border-radius: 12px;
+      padding: 12px 16px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease;
+      z-index: 1000;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 900;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.2);
+      max-width: 520px;
+      width: 100%;
+      padding: 20px;
+    }
+    .modal h2 {
+      margin: 0 0 12px;
+      font-size: 1.1rem;
+    }
+    .modal .field {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .modal .actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 8px;
+    }
+    .help {
+      color: var(--subtle);
+      font-size: 0.9rem;
+    }
+
+    /* Accessibility helper */
+    .sr-only {
+      position: absolute;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0);
+      white-space: nowrap; border: 0;
+    }
+
+    /* Responsive */
+    @media (max-width: 720px) {
+      .row {
+        grid-template-columns: 1fr;
+      }
+      .row-actions {
+        justify-content: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar" role="banner">
+      <div class="title">Info Manager — Tap to Copy</div>
+      <div class="actions">
+        <button class="btn primary icon" id="addBtn" aria-haspopup="dialog" aria-controls="modal">
+          <!-- plus icon -->
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          Add
+        </button>
+
+        <label class="btn icon" id="importLabel">
+          <!-- upload icon -->
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v12m0 0l4-4m-4 4l-4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Import
+          <input type="file" id="importInput" accept="application/json" aria-label="Import JSON file" />
+        </label>
+
+        <button class="btn icon" id="exportBtn">
+          <!-- download icon -->
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 17V3m0 14l4-4m-4 4l-4-4M4 19h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Export
+        </button>
+      </div>
+    </header>
+
+    <div class="toolbar" role="region" aria-label="Search and sort">
+      <input id="search" class="input" type="search" placeholder="Search labels or values…" aria-label="Search" />
+      <select id="sortSelect" class="select" aria-label="Sort">
+        <option value="updated">Sort by last updated</option>
+        <option value="label">Sort by label A→Z</option>
+      </select>
+    </div>
+
+    <section id="emptyState" class="empty" hidden>
+      <p>No records yet. Add your first one.</p>
+      <p class="help">Tip: Tap a label or value to copy it instantly.</p>
+      <button class="btn primary" id="emptyAddBtn">Add record</button>
+    </section>
+
+    <section id="list" class="list" role="list" aria-label="Records"></section>
+  </div>
+
+  <!-- Toast (aria-live for accessibility) -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Modal -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal" id="modal">
+      <h2 id="modalTitle">Add record</h2>
+      <div class="field">
+        <label for="labelInput">Label</label>
+        <input id="labelInput" class="input" type="text" placeholder="e.g., PLDT Account Number" />
+      </div>
+      <div class="field">
+        <label for="valueInput">Value</label>
+        <input id="valueInput" class="input" type="text" placeholder="e.g., 123456789" />
+      </div>
+      <div class="help" id="modalHelp">Labels must be unique.</div>
+      <div class="actions">
+        <button class="btn" id="cancelBtn">Cancel</button>
+        <button class="btn primary" id="saveBtn">Save</button>
+      </div>
+      <span class="sr-only" id="modalAriaAnnounce"></span>
+    </div>
+  </div>
+
+  <script>
+    // Storage and state
+    const STORAGE_KEY = 'infoManager.records.v1';
+
+    /** @type {Array<{id:string,label:string,value:string,createdAt:number,updatedAt:number}>} */
+    let records = [];
+    let editingId = null;
+
+    const els = {
+      list: document.getElementById('list'),
+      empty: document.getElementById('emptyState'),
+      emptyAddBtn: document.getElementById('emptyAddBtn'),
+      addBtn: document.getElementById('addBtn'),
+      importInput: document.getElementById('importInput'),
+      exportBtn: document.getElementById('exportBtn'),
+      sortSelect: document.getElementById('sortSelect'),
+      search: document.getElementById('search'),
+      toast: document.getElementById('toast'),
+      modalBackdrop: document.getElementById('modalBackdrop'),
+      modal: document.getElementById('modal'),
+      modalTitle: document.getElementById('modalTitle'),
+      labelInput: document.getElementById('labelInput'),
+      valueInput: document.getElementById('valueInput'),
+      cancelBtn: document.getElementById('cancelBtn'),
+      saveBtn: document.getElementById('saveBtn'),
+      modalAriaAnnounce: document.getElementById('modalAriaAnnounce'),
+    };
+
+    // Utils
+    const now = () => Date.now();
+    const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    const sanitize = (s) => s.replace(/[<>&]/g, (c) => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+    const showToast = (msg) => {
+      els.toast.textContent = msg;
+      els.toast.classList.add('show');
+      setTimeout(() => els.toast.classList.remove('show'), 1800);
+    };
+
+    const saveToStorage = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {
+        console.error('Storage error', e);
+        showToast('Unable to save (storage disabled)');
+      }
+    };
+
+    const loadFromStorage = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          records = JSON.parse(raw);
+        } else {
+          // First run sample data
+          records = [
+            { id: uid(), label: 'PLDT Account Number', value: '123456789', createdAt: now(), updatedAt: now() },
+            { id: uid(), label: 'WiFi SSID', value: 'MyHomeNetwork', createdAt: now(), updatedAt: now() },
+            { id: uid(), label: 'WiFi Password', value: 'supersecure123', createdAt: now(), updatedAt: now() },
+          ];
+          saveToStorage();
+        }
+      } catch (e) {
+        console.error('Load error', e);
+        records = [];
+      }
+    };
+
+    // Sorting and filtering
+    const getSortedFiltered = () => {
+      const q = els.search.value.trim().toLowerCase();
+      const arr = records.filter(r =>
+        !q ||
+        r.label.toLowerCase().includes(q) ||
+        r.value.toLowerCase().includes(q)
+      );
+      const mode = els.sortSelect.value;
+      arr.sort((a, b) => {
+        if (mode === 'label') {
+          return a.label.localeCompare(b.label);
+        }
+        return b.updatedAt - a.updatedAt;
+      });
+      return arr;
+    };
+
+    // Rendering
+    const render = () => {
+      const data = getSortedFiltered();
+      els.list.innerHTML = '';
+      els.empty.hidden = data.length !== 0;
+
+      data.forEach(rec => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.setAttribute('role', 'listitem');
+        row.dataset.id = rec.id;
+
+        const left = document.createElement('button');
+        left.className = 'cell label';
+        left.type = 'button';
+        left.title = 'Tap to copy label';
+        left.innerHTML = `
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="8" y="4" width="9" height="13" rx="2" stroke="currentColor" stroke-width="2"/>
+            <rect x="5" y="7" width="9" height="13" rx="2" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span>${sanitize(rec.label)}</span>
+        `;
+
+        const right = document.createElement('button');
+        right.className = 'cell value';
+        right.type = 'button';
+        right.title = 'Tap to copy value';
+        right.innerHTML = `
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span>${sanitize(rec.value)}</span>
+        `;
+
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'icon-btn';
+        editBtn.type = 'button';
+        editBtn.title = 'Edit';
+        editBtn.innerHTML = `
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 20h4l10-10-4-4L4 16v4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          </svg>
+          Edit
+        `;
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'icon-btn';
+        delBtn.type = 'button';
+        delBtn.title = 'Delete';
+        delBtn.innerHTML = `
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 7h12M9 7v10m6-10v10M10 3h4l1 2h-6l1-2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          Delete
+        `;
+
+        left.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(rec.label);
+            showToast(`Copied: ${rec.label}`);
+          } catch { showToast('Copy failed'); }
+        });
+
+        right.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(rec.value);
+            showToast(`Copied: ${rec.value}`);
+          } catch { showToast('Copy failed'); }
+        });
+
+        editBtn.addEventListener('click', () => openModal('edit', rec));
+        delBtn.addEventListener('click', () => confirmDelete(rec.id));
+
+        actions.append(editBtn, delBtn);
+        row.append(left, right, actions);
+        els.list.appendChild(row);
+      });
+    };
+
+    // Delete with confirm
+    const confirmDelete = (id) => {
+      const rec = records.find(r => r.id === id);
+      if (!rec) return;
+      const ok = window.confirm(`Delete record "${rec.label}"?`);
+      if (!ok) return;
+      records = records.filter(r => r.id !== id);
+      saveToStorage();
+      render();
+      showToast('Record deleted');
+    };
+
+    // Modal
+    const openModal = (mode, rec = null) => {
+      editingId = mode === 'edit' && rec ? rec.id : null;
+      els.modalTitle.textContent = mode === 'edit' ? 'Edit record' : 'Add record';
+      els.labelInput.value = rec ? rec.label : '';
+      els.valueInput.value = rec ? rec.value : '';
+      els.modalBackdrop.classList.add('show');
+      els.modalBackdrop.style.display = 'flex';
+      // Focus management
+      setTimeout(() => els.labelInput.focus(), 10);
+    };
+
+    const closeModal = () => {
+      els.modalBackdrop.classList.remove('show');
+      els.modalBackdrop.style.display = 'none';
+      editingId = null;
+      els.addBtn.focus();
+    };
+
+    // Validation: unique label (case-insensitive, trimmed)
+    const isLabelDuplicate = (label, excludeId = null) => {
+      const t = label.trim().toLowerCase();
+      return records.some(r => r.label.trim().toLowerCase() === t && r.id !== excludeId);
+    };
+
+    const saveModal = () => {
+      const label = els.labelInput.value.trim();
+      const value = els.valueInput.value.trim();
+      if (!label || !value) {
+        showToast('Label and value are required');
+        return;
+      }
+      if (isLabelDuplicate(label, editingId)) {
+        showToast('Label must be unique');
+        return;
+      }
+      const ts = now();
+      if (editingId) {
+        const rec = records.find(r => r.id === editingId);
+        if (rec) {
+          rec.label = label;
+          rec.value = value;
+          rec.updatedAt = ts;
+        }
+        showToast('Record updated');
+      } else {
+        records.push({
+          id: uid(),
+          label, value,
+          createdAt: ts,
+          updatedAt: ts,
+        });
+        showToast('Record added');
+      }
+      saveToStorage();
+      render();
+      closeModal();
+    };
+
+    // Import/Export
+    const exportData = () => {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        records,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      const ymd = new Date().toISOString().slice(0,10).replace(/-/g,'');
+      a.download = `info-manager-${ymd}.json`;
+      a.href = URL.createObjectURL(blob);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      showToast('Exported JSON');
+    };
+
+    const importData = async (file) => {
+      try {
+        const text = await file.text();
+        const json = JSON.parse(text);
+        if (!json || typeof json !== 'object' || !Array.isArray(json.records)) {
+          showToast('Invalid file format');
+          return;
+        }
+        let added = 0, updated = 0, skipped = 0;
+        json.records.forEach(item => {
+          if (!item || typeof item !== 'object') { skipped++; return; }
+          const label = String(item.label ?? '').trim();
+          const value = String(item.value ?? '').trim();
+          if (!label || !value) { skipped++; return; }
+          const existing = records.find(r => r.label.trim().toLowerCase() === label.toLowerCase());
+          const ts = now();
+          if (existing) {
+            existing.value = value;
+            existing.updatedAt = ts;
+            updated++;
+          } else {
+            records.push({ id: uid(), label, value, createdAt: ts, updatedAt: ts });
+            added++;
+          }
+        });
+        saveToStorage();
+        render();
+        showToast(`Imported ${added + updated} • Added ${added} • Updated ${updated} • Skipped ${skipped}`);
+      } catch (e) {
+        console.error('Import error', e);
+        showToast('Import failed');
+      } finally {
+        els.importInput.value = '';
+      }
+    };
+
+    // Clipboard fallback (if HTTPS/permission issues)
+    const copyFallback = (text) => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+    };
+
+    // Events
+    els.addBtn.addEventListener('click', () => openModal('add'));
+    els.emptyAddBtn.addEventListener('click', () => openModal('add'));
+    els.cancelBtn.addEventListener('click', closeModal);
+    els.saveBtn.addEventListener('click', saveModal);
+
+    els.modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === els.modalBackdrop) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.modalBackdrop.style.display === 'flex') closeModal();
+      if (e.key === 'Enter' && els.modalBackdrop.style.display === 'flex') {
+        // Only save if focused within modal
+        if (document.activeElement && els.modal.contains(document.activeElement)) {
+          saveModal();
+        }
+      }
+    });
+
+    els.exportBtn.addEventListener('click', exportData);
+    els.importInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) importData(file);
+    });
+
+    els.sortSelect.addEventListener('change', render);
+    els.search.addEventListener('input', render);
+
+    // Initialize
+    loadFromStorage();
+    render();
+
+    // Graceful clipboard fallback when writeText fails
+    document.body.addEventListener('click', async (e) => {
+      const el = e.target.closest('.cell');
+      if (!el) return;
+      const span = el.querySelector('span');
+      if (!span) return;
+      const text = span.textContent || '';
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        copyFallback(text);
+      }
+    });
+  </script>
+</body>
+</html>
